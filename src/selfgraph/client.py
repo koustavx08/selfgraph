@@ -2249,9 +2249,15 @@ class SelfGraph:
                 await _ops.recount_sources(tx, ns, sorted(prior))
             plain = restated and fingerprint is None and not (judged or caps or (resolution and resolution.changed))
             fresh = plain and not prior and await _ops.first_statement(tx, ns, replaced, resolved, warnings)
-            returned = (
-                set() if fresh else await _ops.returned_targets(tx, ns, replaced, () if stopped else prior, resolved)
-            )
+            had = [] if fresh or source_id is None else await _ops.current_versions(tx, ns, source_id)
+            before = version = None
+            if source_id is not None:
+                version = await insert_version(tx, ns, source_id, parsed_text, sizes, facts, replace_source)
+                before = await tx.get_node(ns, L_SOURCE_VERSION, version)
+            said_at = None if waits else _ops.saved_at(before, had)
+            again = source_id if replaced or said_at is not None else None
+            known = () if stopped or said_at else prior
+            returned = set() if fresh else await _ops.returned_targets(tx, ns, again, known, resolved)
             tracked = stopped is not None and not (fresh and getattr(tx, "hold_writes", None) is not None)
             judgment = None
             if judged and self._judge_llm is not None:
@@ -2265,6 +2271,7 @@ class SelfGraph:
                     caps=caps,
                     returned=returned,
                     dry_run=True,
+                    said_at=said_at,
                 )
                 judgment = await judge_contradictions(
                     tx,
@@ -2280,11 +2287,6 @@ class SelfGraph:
             )
             source_version: str | None = None
             base_evidence = []
-            had = [] if fresh or source_id is None else await _ops.current_versions(tx, ns, source_id)
-            before = version = None
-            if source_id is not None:
-                version = await insert_version(tx, ns, source_id, parsed_text, sizes, facts, replace_source)
-                before = await tx.get_node(ns, L_SOURCE_VERSION, version)
             restates = restated and before is not None
 
             incomplete = any(w.code == "extraction_partial_failure" and w.chunk_id is not None for w in warnings)
@@ -2365,6 +2367,7 @@ class SelfGraph:
                 returned=returned,
                 first=fresh and generated,
                 evidence_first=tracked,
+                said_at=said_at,
             )
             if judgment is not None:
                 found.extend(await judgment(created_at))
@@ -2381,6 +2384,7 @@ class SelfGraph:
                 warnings=found,
                 returned=returned,
                 source_id=source_id,
+                said_at=said_at,
             )
             preferences = await revise_restated(tx, ns, source_id, preferences, created_at)
             report(2)

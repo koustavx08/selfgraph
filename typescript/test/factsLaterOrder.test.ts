@@ -154,12 +154,7 @@ function neverBuilt(steps: string[]): Set<number> {
   return lost;
 }
 
-const finish = async (graph: SelfGraph, limit: number | null) => {
-  for (const saved of (await graph.insert.waiting()).slice(0, limit ?? undefined)) {
-    const passage = await graph.store.getNode(graph.namespace, "Chunk", `${saved.source_version}:chunk:0`);
-    await graph.insert.text(passage!.text as string, { source_id: saved.source_id });
-  }
-};
+const finish = async (graph: SelfGraph, limit: number | null) => void (await graph.insert.buildFacts({ limit }));
 
 /** The extraction of a text's facts, with the entities they name. */
 function stated({ aliases = [], ...facts }: Facts) {
